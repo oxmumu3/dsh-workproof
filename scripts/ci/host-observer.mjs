@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {executeTool,openSession,toolDefinitions} from '../exact-tool-runtime.mjs';
+import {executeTool,openSession,sessionDependencies,toolDefinitions} from '../exact-tool-runtime.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 export const name='workproof-isolated-compatibility-proof';
-export const inject=['loader','pluginManager','tools','commands','sessions','webServer'];
+export const inject=['loader','pluginManager','tools','commands',...sessionDependencies,'webServer'];
 export function apply(ctx,config){
  const receive=async message=>{
   if(message?.action!=='proof')return;

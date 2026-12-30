@@ -81,3 +81,12 @@ test('Desktop projection accepts one strict plain or quoted version scalar and k
   "'version': '0.2.2-rc.1'\n",
  ])assert.deepEqual(compatibility.desktopVersionFromFeed(feed),{version:exact});
 });
+
+test('the Host observer declares sessionData precisely for persisted session SDKs',async()=>{
+ const {createRequire}=await import('node:module');
+ const {version}=createRequire(import.meta.url)('@deepseek-ai/dsh-tools/package.json');
+ assert.ok(manifest.testedHostVersions.includes(version));
+ const {inject}=await import('./host-observer.mjs');
+ assert.equal(inject.filter(key=>key==='sessions').length,1);
+ assert.equal(inject.filter(key=>key==='sessionData').length,version.startsWith('0.2.')?0:1);
+});

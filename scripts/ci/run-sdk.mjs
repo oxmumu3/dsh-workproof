@@ -130,7 +130,7 @@ try{
     child.stdout.on('data',b=>{stdout=(stdout+b).slice(-20000);if(!sent&&/dsh web: http:\/\//.test(stdout)){sent=true;child.send({action:'proof'});}});child.stderr.on('data',b=>stderr=(stderr+b).slice(-20000));
     child.once('error',done(reject));child.once('exit',code=>done(reject)(Error('Own Host exited '+code+' '+stderr.slice(-2000))));child.on('message',value=>{if(value?.action==='proof')done(resolve)(value);});
    });}finally{
-    await writeFile(join(output,'official-host-'+phase+'.log'),stdout+'\n'+stderr);
+    await writeFile(join(output,'official-host-'+phase+'.log'),(stdout+'\n'+stderr).replace(/token=[^&\s]+/g,'token=[redacted]'));
     await groupSignal('SIGTERM');const until=Date.now()+10000;while((await groupMembers()).length&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,20));
     if((await groupMembers()).length)await groupSignal('SIGKILL');
     assert.ok(child.exitCode!==null||child.signalCode!==null,'Own Host did not stop');

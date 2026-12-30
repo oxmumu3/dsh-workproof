@@ -4,6 +4,7 @@ import ToolRuntime from '@deepseek-ai/dsh-tools';
 const require=createRequire(import.meta.url);
 const version=require('@deepseek-ai/dsh-tools/package.json').version;
 const modern=['0.3.0-rc.4','0.3.0-rc.5','0.4.0-rc.1','0.4.0-rc.2','0.4.1-alpha.1'].includes(version);
+export const sessionDependencies=modern?['sessions','sessionData']:['sessions'];
 const batch=modern||version==='0.2.2-rc.1';
 assert.ok(modern||['0.2.0-rc.2','0.2.1-rc.3','0.2.1-rc.4','0.2.1-rc.5','0.2.2-rc.1'].includes(version),'Unreviewed tool runtime');
 export async function mountToolRuntime(ctx){
