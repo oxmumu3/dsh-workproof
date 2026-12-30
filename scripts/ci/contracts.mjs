@@ -8,11 +8,13 @@ export function matrixFromOfficialMetadata(manifest,metadata){
 export function sdkInstallPlan(manifest,version){
  assertTestedVersion(manifest,version);
  const officialHost=!['0.2.0-rc.2','0.2.1-rc.3'].includes(version);
- const cordis=version==='0.2.0-rc.2'?'4.0.4':version==='0.2.2-rc.1'?'4.1.0':'4.0.5';
- const node=version==='0.2.2-rc.1'?'24.22.1':'22.22.0';
+ const modern=['0.3.0-rc.4','0.3.0-rc.5','0.4.0-rc.1','0.4.0-rc.2','0.4.1-alpha.1'].includes(version);
+ const cordis=version==='0.4.1-alpha.1'?'4.3.1-alpha.1':modern?(version.startsWith('0.3.')?'4.2.1':'4.3.0'):version==='0.2.0-rc.2'?'4.0.4':version==='0.2.2-rc.1'?'4.1.0':'4.0.5';
+ const node=modern?'26.13.1':version==='0.2.2-rc.1'?'24.22.1':'22.22.0';
  const dependencies=Object.fromEntries(SDK_SERVICES.map(name=>['@deepseek-ai/'+name,version]));
  Object.assign(dependencies,{'@deepseek-ai/cordis':cordis,zod:'4.6.6'});
  if(version==='0.2.2-rc.1')dependencies['@deepseek-ai/dsh-tool-executor-native']=version;
+ if(modern)for(const item of ['dsh-session-store','dsh-session-persistence-jsonl','dsh-session-data-persisted','dsh-session-projection','dsh-tool-registry-native'])dependencies['@deepseek-ai/'+item]=version;
  if(officialHost)Object.assign(dependencies,{'@deepseek-ai/dsh':version,pnpm:'11.28.5'});
  return {sdkVersion:version,cordis,node,officialHost,dependencies};
 }

@@ -4,6 +4,16 @@ name: Validate or publish npm release
 on:
   workflow_dispatch:
     inputs:
+      expected_receipts_sha:
+        description: Reviewed receipts digest from the independent validation run. Required to publish.
+        type: string
+        required: false
+        default: ''
+      expected_ledger_sha:
+        description: Reviewed ledger digest from the independent validation run. Required to publish.
+        type: string
+        required: false
+        default: ''
       publish:
         description: Publish the validated tarball using the configured npm Trusted Publisher.
         type: boolean
@@ -119,6 +129,17 @@ jobs:
            with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(output_key+'='+digest+'\n')
            print(json.dumps(manifest))
           PY
+      - name: Require the exact independently reviewed tarball digests before publication
+        if: inputs.publish
+        env:
+          EXPECTED_RECEIPTS_SHA: ${{ inputs.expected_receipts_sha }}
+          RECEIPTS_SHA256: ${{ steps.pack.outputs.receipts_sha256 }}
+          EXPECTED_LEDGER_SHA: ${{ inputs.expected_ledger_sha }}
+          LEDGER_SHA256: ${{ steps.pack.outputs.ledger_sha256 }}
+        run: |-
+          set -euo pipefail
+          [[ "$EXPECTED_RECEIPTS_SHA" =~ ^[a-f0-9]{64}$ && "$EXPECTED_RECEIPTS_SHA" == "$RECEIPTS_SHA256" ]] || { echo "::error::Unexpected receipts_sha256 digest"; exit 1; }
+          [[ "$EXPECTED_LEDGER_SHA" =~ ^[a-f0-9]{64}$ && "$EXPECTED_LEDGER_SHA" == "$LEDGER_SHA256" ]] || { echo "::error::Unexpected ledger_sha256 digest"; exit 1; }
       - name: Scan release tarball against private denylist secret
         env:
           PUBLIC_DENYLIST_REGEX: ${{ secrets.PUBLIC_DENYLIST_REGEX }}

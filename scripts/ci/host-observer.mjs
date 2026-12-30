@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {executeTool} from '../exact-tool-runtime.mjs';
+import {executeTool,openSession,toolDefinitions} from '../exact-tool-runtime.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -19,7 +19,7 @@ export function apply(ctx,config){
      else {assert.equal(b?.version,config.packageVersions[packageName]);assert.equal(b.enabled,false);}
      assert.equal(plugins.some(x=>x.moduleName===packageName&&x.fiberPhase==='active'),false);
     }
-    assert.equal(ctx.tools.schemas().some(x=>['delivery_receipt','evidence_ledger'].includes(x.name)),false);
+    assert.equal(toolDefinitions(ctx).some(x=>['delivery_receipt','evidence_ledger'].includes(x.name)),false);
     assert.equal(ctx.commands.list().some(x=>['delivery_receipts','evidence_ledger'].includes(x.name)),false);
     result.lifecycle=[{step:config.phase,passed:true}];
     if(config.phase==='restartedDisabled'){
@@ -33,7 +33,7 @@ export function apply(ctx,config){
     const b=bundles.find(x=>x.name===packageName);assert.equal(b?.version,config.packageVersions[packageName]);assert.equal(b.enabled,true);assert.equal(b.error,undefined);
     const p=plugins.find(x=>x.moduleName===packageName);assert.equal(p?.fiberPhase,'active');result.bundles.push({name:b.name,version:b.version,enabled:b.enabled,phase:p.fiberPhase});
    }
-   const session=ctx.sessions.create('workproof-official-host-owner-'+(config.phase??'active'),{meta:{cwd:config.workspace}});
+   const session=await openSession(ctx,'workproof-official-host-owner-'+(config.phase??'active'),config.workspace);
    const agent=Object.freeze({id:session.id,session,ctx});let call=0;
    const tool=async(name,args)=>{const r=await executeTool(ctx, {callId:'workproof-cli-'+(++call),name,arguments:args,agent,signal:new AbortController().signal});assert.equal(r.isError,false,JSON.stringify(r.error??r.content));return r.value;};
    const command=async(name,args)=>{const r=await ctx.commands.execute(agent,`/${name} ${JSON.stringify(args)}`,[],new AbortController().signal);assert.equal(r?.result.kind,'success',JSON.stringify(r?.result));return JSON.parse(r.result.text);};

@@ -42,6 +42,9 @@ try{
  for(const name of SDK_SERVICES)assert.equal(await packageVersion('@deepseek-ai/'+name),plan.sdkVersion,name);
  assert.equal(await packageVersion('@deepseek-ai/cordis'),plan.cordis);
  if(plan.sdkVersion==='0.2.2-rc.1')assert.equal(await packageVersion('@deepseek-ai/dsh-tool-executor-native'),plan.sdkVersion);
+ for(const [name,expected] of Object.entries(plan.dependencies)){
+  if(name.startsWith('@deepseek-ai/dsh-'))assert.equal(await packageVersion(name),expected,name);
+ }
  if(doHost)assert.equal(await packageVersion('@deepseek-ai/dsh'),plan.sdkVersion);
  assert.equal(JSON.parse(await readFile(join(bootstrap,'node_modules/zod/package.json'))).version,'4.6.6');
  proof.runtime=runtime;proof.cordis=plan.cordis;proof.exactSdkVersionsVerified=true;

@@ -6,7 +6,7 @@ import * as compatibility from '../check-official-compatibility.mjs';
 const manifest=JSON.parse(await readFile(new URL('../../compatibility-manifest.json',import.meta.url)));
 const exact='0.2.2-rc.1';
 test('reviewed rc1 extends the exact supported set without replacing prior SDKs',()=>{
- assert.deepEqual(manifest.testedHostVersions,['0.2.0-rc.2','0.2.1-rc.3','0.2.1-rc.4','0.2.1-rc.5',exact]);
+ assert.deepEqual(manifest.testedHostVersions,['0.2.0-rc.2','0.2.1-rc.3','0.2.1-rc.4','0.2.1-rc.5',exact,'0.3.0-rc.4','0.3.0-rc.5','0.4.0-rc.1','0.4.0-rc.2','0.4.1-alpha.1']);
  const plan=contracts.sdkInstallPlan(manifest,exact);
  assert.equal(plan.cordis,'4.1.0');assert.equal(plan.node,'24.22.1');assert.equal(plan.officialHost,true);
  for(const name of contracts.SDK_SERVICES)assert.equal(plan.dependencies['@deepseek-ai/'+name],exact);
@@ -15,9 +15,18 @@ test('Node requirement follows the exact SDK rather than a global major exemptio
  assert.equal(typeof contracts.assertNodeRuntime,'function');
  assert.doesNotThrow(()=>contracts.assertNodeRuntime(contracts.sdkInstallPlan(manifest,exact),'24.22.1'));
  for(const bad of ['22.22.0','24.8.0','25.0.0'])assert.throws(()=>contracts.assertNodeRuntime(contracts.sdkInstallPlan(manifest,exact),bad),/Node/);
- for(const version of manifest.testedHostVersions.filter(x=>x!==exact)){
+ for(const version of manifest.testedHostVersions.filter(x=>x!==exact&&x.startsWith('0.2.'))){
   assert.equal(contracts.sdkInstallPlan(manifest,version).node,'22.22.0');
   assert.doesNotThrow(()=>contracts.assertNodeRuntime(contracts.sdkInstallPlan(manifest,version),'22.22.0'));
+ }
+});
+test('modern SDKs bind exact Cordis, native registry, store and Node',()=>{
+ for(const [version,cordis] of Object.entries({"0.3.0-rc.4": "4.2.1", "0.3.0-rc.5": "4.2.1", "0.4.0-rc.1": "4.3.0", "0.4.0-rc.2": "4.3.0", "0.4.1-alpha.1": "4.3.1-alpha.1"})){
+  const plan=contracts.sdkInstallPlan(manifest,version);
+  assert.equal(plan.cordis,cordis);assert.equal(plan.node,'26.13.1');
+  assert.equal(plan.dependencies['@deepseek-ai/dsh-tool-registry-native'],version);
+  assert.equal(plan.dependencies['@deepseek-ai/dsh-session-store'],version);
+  assert.throws(()=>contracts.assertNodeRuntime(plan,'22.22.0'),/Node/);
  }
 });
 test('independent Desktop advance must match exact SDK next and reviewed evidence',()=>{

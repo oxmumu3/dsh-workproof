@@ -16,12 +16,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
-import {mountToolRuntime,executeTool} from './exact-tool-runtime.mjs';
+import {openSession,toolDefinitions,mountSessions,mountToolRuntime,executeTool} from './exact-tool-runtime.mjs';
 import CommandRuntime from '@deepseek-ai/dsh-commands';
 import Storage from '@deepseek-ai/dsh-storage';
 import * as JsonStorage from '@deepseek-ai/dsh-storage-json';
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain';
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
 
 const require = createRequire(import.meta.url);
 const HOST_PACKAGES = [
@@ -41,13 +41,13 @@ async function openHost(storageRoot, workspace, plugin) {
   const toolResults = [];
   const sessionEvents = [];
   try {
+    await mountSessions(ctx,join(storageRoot,'sessions'));
     await ctx.plugin(SystemPrompt, {});
     await mountToolRuntime(ctx);
     await ctx.plugin(CommandRuntime);
     await ctx.plugin(Storage);
     await ctx.plugin(JsonStorage, { root: storageRoot });
     await ctx.plugin(StorageDomain, { backend: 'json' });
-    await ctx.plugin(SessionStore);
     ctx.on('tools/result', (execution, result) => {
       toolResults.push({ callId: execution.callId, result });
     });
@@ -56,12 +56,12 @@ async function openHost(storageRoot, workspace, plugin) {
     });
     await ctx.plugin(plugin);
 
-    const caller = id => {
-      const session = ctx.sessions.create(SessionId(id), { meta: { cwd: workspace } });
+    const caller = async id => {
+      const session = await openSession(ctx,SessionId(id),workspace);
       return Object.freeze({ id: session.id, session, ctx });
     };
-    const owner = caller('ledger-smoke-owner');
-    const other = caller('ledger-smoke-other');
+    const owner = await caller('ledger-smoke-owner');
+    const other = await caller('ledger-smoke-other');
     let callNumber = 0;
     const signal = () => new AbortController().signal;
 
@@ -107,7 +107,7 @@ async function openHost(storageRoot, workspace, plugin) {
       assert.equal(outcome.result.kind, 'error', 'forbidden command must not report success');
       assert.match(outcome.result.text, reason);
     }
-    assert.ok(ctx.tools.schemas(owner).some(item => item.name === 'evidence_ledger'));
+    assert.ok(toolDefinitions(ctx,owner).some(item => item.name === 'evidence_ledger'));
     assert.ok(ctx.commands.list(owner).some(item => item.name === 'evidence_ledger'));
     return { owner, other, tool, toolDenied, command, commandDenied, close: () => ctx.fiber.dispose() };
   } catch (error) {

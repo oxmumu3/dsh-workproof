@@ -15,12 +15,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
-import {mountToolRuntime,executeTool} from './exact-tool-runtime.mjs';
+import {openSession,toolDefinitions,mountSessions,mountToolRuntime,executeTool} from './exact-tool-runtime.mjs';
 import CommandRuntime from '@deepseek-ai/dsh-commands';
 import Storage from '@deepseek-ai/dsh-storage';
 import * as JsonStorage from '@deepseek-ai/dsh-storage-json';
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain';
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
 
 const require = createRequire(import.meta.url);
 const DSH_PACKAGES = [
@@ -40,13 +40,13 @@ async function openHost(storageRoot, workspace, receiptPlugin) {
   const toolResults = [];
   const sessionEvents = [];
   try {
+    await mountSessions(ctx,join(storageRoot,'sessions'));
     await ctx.plugin(SystemPrompt, {});
     await mountToolRuntime(ctx);
     await ctx.plugin(CommandRuntime);
     await ctx.plugin(Storage);
     await ctx.plugin(JsonStorage, { root: storageRoot });
     await ctx.plugin(StorageDomain, { backend: 'json' });
-    await ctx.plugin(SessionStore);
     ctx.on('tools/result', (exec, result) => {
       toolResults.push({ callId: exec.callId, result });
     });
@@ -55,14 +55,14 @@ async function openHost(storageRoot, workspace, receiptPlugin) {
     });
     await ctx.plugin(receiptPlugin);
 
-    const caller = (id) => {
-      const session = ctx.sessions.create(SessionId(id), { meta: { cwd: workspace } });
+    const caller = async (id) => {
+      const session = await openSession(ctx,SessionId(id),workspace);
       // These services need a scoped identity plus an actual Session; they do
       // not need AgentRuntime or a provider to execute a registered tool/command.
       return Object.freeze({ id: `agent-${id}`, session, ctx });
     };
-    const owner = caller('workproof-smoke-owner');
-    const other = caller('workproof-smoke-other');
+    const owner = await caller('workproof-smoke-owner');
+    const other = await caller('workproof-smoke-other');
     let callNumber = 0;
     const signal = () => new AbortController().signal;
 
@@ -115,7 +115,7 @@ async function openHost(storageRoot, workspace, receiptPlugin) {
       assert.equal(settled.outcome.result.kind, 'error', 'command must reject the stale/foreign decision');
       assert.match(settled.outcome.result.text, reason);
     }
-    assert.ok(ctx.tools.schemas(owner).some(({ name }) => name === 'delivery_receipt'));
+    assert.ok(toolDefinitions(ctx,owner).some(({ name }) => name === 'delivery_receipt'));
     assert.ok(ctx.commands.list(owner).some(({ name }) => name === 'delivery_receipts'));
     return { ctx, owner, other, tool, toolDenied, command, commandDenied, close: () => ctx.fiber.dispose() };
   } catch (error) {

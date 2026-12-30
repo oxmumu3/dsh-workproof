@@ -65,8 +65,8 @@ dsh plugin --profile web add @oxmumu3/dsh-evidence-ledger
 
 ## 安装与兼容
 
-- 两个包在 npm：`@oxmumu3/dsh-delivery-receipts`、`@oxmumu3/dsh-evidence-ledger`，当前 `0.1.3-preview.3`；也可从 [Releases](https://github.com/oxmumu3/dsh-workproof/releases) 下载带 `SHA256SUMS` 的 `.tgz` 离线安装。
-- 兼容候选在既有四个准确 SDK 版本上增加官方 `0.2.2-rc.1`；rc.1 使用 Cordis 4.1.0 与 Node 24.22.1。产品运行时代码不变，验证使用合成本地数据、官方服务与隔离 CLI Host。
+- 两个包在 npm：`@oxmumu3/dsh-delivery-receipts`、`@oxmumu3/dsh-evidence-ledger`。也可从 [Releases](https://github.com/oxmumu3/dsh-workproof/releases) 下载带 `SHA256SUMS` 的 `.tgz` 离线安装。
+- [0.1.3-preview.4 的兼容记录](docs/releases/v0.1.3-preview.4.md)覆盖官方桌面 `0.4.0-rc.1` 和 `0.4.0-rc.2`。实验版 `0.4.1-alpha.1` 仅验证 CLI 和 SDK。
 - 候选包、公开发布、社区分发和读者实际安装是不同状态，详见[验证记录](docs/verification.md)。
 - 桌面版：先完成正在运行的任务，再从插件页粘贴 npm 精确包名和版本，装完点「立即启用」；两个插件分别安装。详见[桌面安装指引](docs/desktop-install.md)。
 
