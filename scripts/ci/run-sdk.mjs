@@ -1,3 +1,4 @@
+import {runDownload} from './sdk-download.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir,mkdtemp,cp,symlink,realpath,readdir} from 'node:fs/promises';
 import {spawn,execFile} from 'node:child_process';
@@ -8,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {runInSandbox,verifySandbox,sandboxCommand} from './os-sandbox.mjs';
 import {checkOfficialCompatibility} from '../check-official-compatibility.mjs';
-import {SDK_SERVICES,sdkInstallPlan,isolatedEnv,validateArtifactManifest,validateTap,assertNodeRuntime,validateLifecycleProof} from './contracts.mjs';
+import {SDK_SERVICES,sdkInstallPlan,isolatedEnv,validateArtifactManifest,validateTap,assertNodeRuntime,validateLifecycleProof,retrySdkAcquisition} from './contracts.mjs';
 process.umask(0o077);
 const source=fileURLToPath(new URL('../../',import.meta.url));
 const args=process.argv.slice(2),options={};
@@ -19,10 +20,10 @@ const plan=sdkInstallPlan(manifest,options['--version']);assertNodeRuntime(plan,
 const mode=options['--mode']??'all';assert.ok(['all','services','host'].includes(mode));if(mode==='host')assert.ok(plan.officialHost,'No reviewed CLI Host contract for this SDK');
 const doServices=mode!=='host',doHost=plan.officialHost&&mode!=='services';if(doHost)assert.equal(process.platform,'darwin','Official CLI Host IPC contract requires macOS sandbox');
 const output=resolve(options['--output']??join(tmpdir(),'workproof-ci-'+plan.sdkVersion));await mkdir(output,{recursive:true});
-const root=await mkdtemp(join(tmpdir(),'workproof-ci-')),bootstrap=join(root,'runtime'),workspace=join(root,'source');
+const root=await mkdtemp(join(tmpdir(),'workproof-ci-')),workspace=join(root,'source');
 const path=dirname(process.execPath)+delimiter+(process.env.PATH??'/usr/bin:/bin');
 const env=isolatedEnv(root,path);env.NPM_CONFIG_GLOBALCONFIG=join(root,'global-npmrc');
-for(const dir of [env.HOME,env.DSH_AGENTS_HOME,bootstrap])await mkdir(dir,{recursive:true});
+for(const dir of [env.HOME,env.DSH_AGENTS_HOME])await mkdir(dir,{recursive:true});
 for(const path of [env.NPM_CONFIG_USERCONFIG,env.NPM_CONFIG_GLOBALCONFIG])await writeFile(path,'registry=https://registry.npmjs.org/\nignore-scripts=true\n');
 const exec=promisify(execFile);const proof={sdkVersion:plan.sdkVersion,startedAt:new Date().toISOString(),root,source,officialHostRequired:doHost,mode,reusedRuntime:Boolean(options['--runtime-root']),productionProfileUsed:false,realModels:false,realMessages:false};
 const save=()=>writeFile(join(output,'proof.json'),JSON.stringify(proof,null,2)+'\n');
@@ -35,8 +36,20 @@ try{
  // All downloads happen here or in plugin-manager installation, without hooks,
  // credentials or a running Host. Runtime tests below block external traffic.
  const dependencies=options['--runtime-root']?{zod:'4.6.6',...(doHost?{pnpm:'11.28.5'}:{})}:{...plan.dependencies};if(!doHost){delete dependencies['@deepseek-ai/dsh'];delete dependencies.pnpm;}
- await writeFile(join(bootstrap,'package.json'),JSON.stringify({private:true,dependencies},null,2)+'\n');
- await command('npm',['install','--ignore-scripts','--no-audit','--no-fund','--registry=https://registry.npmjs.org/'],bootstrap,'sdk-install.log',180000);
+ let bootstrap;
+ const installArgs=['install','--ignore-scripts','--no-audit','--no-fund','--registry=https://registry.npmjs.org/','--fetch-timeout=60000','--fetch-retries=3','--fetch-retry-mintimeout=2000','--fetch-retry-maxtimeout=15000'];
+ for(let attempt=1;;attempt++){
+  proof.acquisitionAttempts=attempt;
+  bootstrap=await mkdtemp(join(root,'runtime-'));
+  await writeFile(join(bootstrap,'package.json'),JSON.stringify({private:true,dependencies},null,2)+'\n');
+  const installEnv={...env,NPM_CONFIG_CACHE:join(bootstrap,'npm-cache')};
+  try{await runDownload('npm',installArgs,{cwd:bootstrap,env:installEnv,log:join(output,'sdk-install.log'),timeoutMs:600000});break;}
+  catch(error){
+   if(!retrySdkAcquisition(attempt,error))throw error;
+   await cp(join(output,'sdk-install.log'),join(output,'sdk-install-first-attempt.log'));
+   console.warn('Retrying a transient failure while acquiring public SDK packages.');
+  }
+ }
  const runtime=await realpath(options['--runtime-root']??join(bootstrap,'node_modules'));
  const packageVersion=async name=>JSON.parse(await readFile(join(runtime,name,'package.json'))).version;
  for(const name of SDK_SERVICES)assert.equal(await packageVersion('@deepseek-ai/'+name),plan.sdkVersion,name);

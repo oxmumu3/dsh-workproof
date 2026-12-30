@@ -47,7 +47,7 @@ jobs:
   sdk:
     needs: discover
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -103,7 +103,7 @@ jobs:
   host:
     needs: [discover, sdk]
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:

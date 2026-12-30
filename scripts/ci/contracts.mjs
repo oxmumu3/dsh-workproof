@@ -43,3 +43,8 @@ export function validateLifecycleProof(steps){
  if(!Array.isArray(steps)||steps.length!==expected.length||steps.some((value,index)=>value.step!==expected[index]||value.passed!==true))throw Error('Incomplete official Host lifecycle proof');
  return steps;
 }
+
+export function retrySdkAcquisition(attempt,error){
+ if(attempt!==1||error?.details?.log!=='sdk-install.log')return false;
+ return error.details.killed===true||/\b(?:ETIMEDOUT|ECONNRESET|EAI_AGAIN|E502|E503|E504)\b/.test(error.message);
+}

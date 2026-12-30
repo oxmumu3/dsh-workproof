@@ -36,3 +36,29 @@ test('TAP accounting rejects empty, incomplete, skipped or cancelled suites',asy
  const complete='# tests 86\n# pass 86\n# fail 0\n# skipped 0\n# cancelled 0\n';assert.equal(validateTap(complete).tests,86);
  for(const text of ['',complete.replace('tests 86','tests 0'),complete.replace('pass 86','pass 85'),complete.replace('skipped 0','skipped 1'),complete.replace('cancelled 0','cancelled 1')])assert.throws(()=>validateTap(text),/TAP/);
 });
+
+test('only the first transient public SDK download failure permits another attempt',async()=>{
+ const {retrySdkAcquisition}=await load();
+ const download={details:{log:'sdk-install.log',killed:false},message:'npm error code ETIMEDOUT'};
+ assert.equal(retrySdkAcquisition(1,download),true);
+ assert.equal(retrySdkAcquisition(2,download),false);
+ assert.equal(retrySdkAcquisition(1,{details:{log:'sdk-install.log',killed:true}}),true);
+ assert.equal(retrySdkAcquisition(1,{...download,message:'npm error code EINTEGRITY'}),false);
+ assert.equal(retrySdkAcquisition(1,{...download,details:{log:'host-install.log'}}),false);
+});
+
+test('a timed out downloader stops its child process before reporting failure',async t=>{
+ const {runDownload}=await import('./sdk-download.mjs');
+ const {mkdtemp,readFile,rm}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const cwd=await mkdtemp(join(tmpdir(),'sdk-download-test-'));
+ t.after(()=>rm(cwd,{recursive:true,force:true}));
+ const log=join(cwd,'install.log'),env={HOME:cwd};
+ const fixture="const c=require('node:child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});console.log(c.pid);setInterval(()=>{},1000)";
+ await assert.rejects(runDownload(process.execPath,['-e',fixture],{cwd,env,log,timeoutMs:1200}),/timeout/);
+ const id=Number((await readFile(log,'utf8')).trim());
+ assert.ok(id>1);
+ assert.throws(()=>process.kill(id,0),error=>error.code==='ESRCH');
+ await runDownload(process.execPath,['-e','process.exit(0)'],{cwd,env,log,timeoutMs:5000});
+});
